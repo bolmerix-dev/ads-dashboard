@@ -4,8 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BOLM ERIX — Sales Terminal</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- 외부 파일은 이 2개뿐. 정확한 버전을 고정하고 integrity(무결성 검사)를 붙임: 파일이 1바이트라도 다르면 브라우저가 실행하지 않음.
+     값은 npm 공식 패키지(pretendard@1.3.9, chart.js@4.4.1)의 원본 파일에서 계산 — 계산 방법은 README 참고 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css" integrity="sha384-STKhRt1NV3HXjdmg+AShIj4xPalD60MD7yH6ukZ6j92lz4b5f/7O/FB+LFVBipAU" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
 <style>
 :root{
   --bg:#0b0b0b; --panel:#121211; --line:#2c2b28; --line2:#1e1d1b;
@@ -167,12 +169,15 @@ th{color:var(--dim);font-weight:600;font-size:12px}
 /* ============================================================== */
 
 const $=s=>document.querySelector(s);
+/* 시트에서 온 글자(제품명·채널명·매체명 등)를 HTML에 넣기 전에 반드시 esc()를 거친다 — 값에 태그가 섞여 있어도 글자로만 표시됨 */
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let ERRLOCK=false;
 function showErr(msg){ ERRLOCK=true; const lb=document.querySelector("#loadbar");
   if(!lb) return; lb.style.display="block"; lb.style.background="#3a1512"; lb.style.color="#f0b6ae";
   lb.textContent="오류: "+msg+" — 이 줄을 캡처해 보내주세요"; }
 window.addEventListener("error",e=>showErr((e.message||"알 수 없음")+" @"+String(e.filename||"").split("/").pop()+":"+e.lineno));
 window.addEventListener("unhandledrejection",e=>showErr(String(e.reason&&e.reason.message||e.reason)));
+if(typeof Chart==="undefined") throw new Error("차트 라이브러리(Chart.js)를 불러오지 못했습니다 — 네트워크 차단 또는 무결성 검사 실패");
 const INK="#f2f0e9", DIM="#b7b4aa", FAINT="#6e6c64", RED="#e0564a", GREEN="#8fbf83", AMBER="#d4a95c", CYAN="#8fb8c9", LINE="#2c2b28";
 /* 지표별 고정 색: 매출=화이트, 수량=시안, 광고비=앰버, 이익=그린, 감소·음수=레드 */
 const SHADES=["#f2f0e9","#c3c0b6","#96938a","#6e6c64","#d4a95c","#8fb8c9","#b98b8b","#8fbf83","#a493c0","#4c4a45"];
@@ -563,7 +568,7 @@ function sparks(){
     const per=perAll[p]||{};
     const data=wkeys.map(k=>per[k]||0), tot=data.reduce((a,b)=>a+b,0);
     const el=document.createElement("div");el.className="spark";
-    el.innerHTML=`<div class="n"><span>${p.replace(" 향수","")}</span><span>${tot}</span></div><canvas width="280" height="46"></canvas>`;
+    el.innerHTML=`<div class="n"><span>${esc(p.replace(" 향수",""))}</span><span>${tot}</span></div><canvas width="280" height="46"></canvas>`;
     box.append(el);
     new Chart(el.querySelector("canvas"),{type:"line",data:{labels:wkeys,datasets:[{data,borderColor:INK,borderWidth:1.5,pointRadius:0,fill:false}]},
       options:{responsive:false,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false}},animation:false}});
@@ -597,7 +602,7 @@ function heatmap(){
   const dl=d=>(d.slice(8)==="01"||d===days[0])?d.slice(5).replace("-","/"):d.slice(8);
   let h="<table class='heat'><tr><th></th>"+days.map(d=>`<th class="${isWE(d)?'we':''}">${dl(d)}</th>`).join("")+"<th>합</th></tr>";
   main.forEach(n=>{
-    h+=`<tr><td>${n.replace(" 향수","")}</td>`+days.map(d=>{
+    h+=`<tr><td>${esc(n.replace(" 향수",""))}</td>`+days.map(d=>{
       const c=per[n][d]; const x=val(c);
       if(!x)return `<td class="${isWE(d)?'we':''}"></td>`;
       const a=(0.10+0.78*Math.pow(x/max,0.6)).toFixed(2);
@@ -605,7 +610,7 @@ function heatmap(){
       const pv=val(per[n][addD(d,-1)]); const diff=x-pv;
       const dodTxt=(pv||x)?((diff>=0?"+":"")+(amt?Math.round(diff/1e4)+"만":diff)):"—";
       const tip=`${n} · ${d} · ${c.q}개 · ${Math.round(c.a).toLocaleString()}원 · 그날 매출의 ${share}% · 전일 ${dodTxt}`;
-      return `<td class="${isWE(d)?'we':''}" style="background:rgba(242,240,233,${a});color:${a>0.42?'#0b0b0b':'inherit'};font-weight:600" title="${tip}">${fmt(x)}</td>`;
+      return `<td class="${isWE(d)?'we':''}" style="background:rgba(242,240,233,${a});color:${a>0.42?'#0b0b0b':'inherit'};font-weight:600" title="${esc(tip)}">${fmt(x)}</td>`;
     }).join("")+`<td>${fmt(val(tot[n]))||0}</td></tr>`;});
   $("#heat").innerHTML=h+"</table><div class='note'>"+(amt?"금액(만원 단위 반올림)":"판매 수량")+" · 셀에 마우스를 올리면 개수·금액·그날 비중·전일 대비 표시 · 붉은 열=주말 · 채널 필터만 적용(6주 고정)</div>";
 }
@@ -673,7 +678,7 @@ function ads(){
   else{
     const pc2=(a,b)=>b?(a/b*100).toFixed(1)+"%":"–";
     const w2=x=>Math.round(x).toLocaleString();
-    const line=(nm,o)=>`<tr><td>${nm}</td><td>${w2(o.i)}</td><td>${w2(o.c)}</td><td>${pc2(o.c,o.i)}</td><td>${won(o.s)}</td><td>${o.c?w2(o.s/o.c):"–"}</td><td>${w2(o.cv)}</td><td>${pc2(o.cv,o.c)}</td><td>${won(o.cr)}</td><td>${o.s?(o.cr/o.s).toFixed(2):"–"}</td></tr>`;
+    const line=(nm,o)=>`<tr><td>${esc(nm)}</td><td>${w2(o.i)}</td><td>${w2(o.c)}</td><td>${pc2(o.c,o.i)}</td><td>${won(o.s)}</td><td>${o.c?w2(o.s/o.c):"–"}</td><td>${w2(o.cv)}</td><td>${pc2(o.cv,o.c)}</td><td>${won(o.cr)}</td><td>${o.s?(o.cr/o.s).toFixed(2):"–"}</td></tr>`;
     const T={s:F2.m.s,i:F2.m.i,c:F2.m.c,cv:F2.m.cv,cr:F2.m.cr};
     srcList.forEach(sn=>{const o=F2.by[sn];T.s+=o.s;T.i+=o.i;T.c+=o.c;T.cv+=o.cv;T.cr+=o.cr;});
     $("#adsFunnel").innerHTML="<table><tr><th></th><th>노출</th><th>클릭</th><th>CTR</th><th>광고비</th><th>CPC</th><th>전환</th><th>CVR</th><th>전환매출</th><th>ROAS</th></tr>"
@@ -697,7 +702,7 @@ function channelProfit(){
   let tr2=0,tc2=0;
   names.forEach(n=>{const x=m[n];const c2=cb(n);const mg=x.rev?c2/x.rev*100:0;
     const nOrd=x.ord.size; tr2+=x.rev; tc2+=c2;
-    h+=`<tr><td>${n}</td><td>${won(x.rev)}</td><td>${totalRev?(x.rev/totalRev*100).toFixed(1)+"%":"–"}</td><td>${nOrd.toLocaleString()}</td><td>${nOrd?won(x.pr/nOrd):"–"}</td><td>${x.rev?(x.fee/x.rev*100).toFixed(1)+"%":"–"}</td><td class="${c2>=0?'':'dn'}">${won(c2)}</td><td class="${mg>=0?'':'dn'}">${mg.toFixed(1)}%</td></tr>`;});
+    h+=`<tr><td>${esc(n)}</td><td>${won(x.rev)}</td><td>${totalRev?(x.rev/totalRev*100).toFixed(1)+"%":"–"}</td><td>${nOrd.toLocaleString()}</td><td>${nOrd?won(x.pr/nOrd):"–"}</td><td>${x.rev?(x.fee/x.rev*100).toFixed(1)+"%":"–"}</td><td class="${c2>=0?'':'dn'}">${won(c2)}</td><td class="${mg>=0?'':'dn'}">${mg.toFixed(1)}%</td></tr>`;});
   h+=`<tr><td style="font-weight:700;color:var(--ink)">합계</td><td>${won(tr2)}</td><td>100%</td><td></td><td></td><td></td><td style="font-weight:700">${won(tc2)}</td><td>${tr2?(tc2/tr2*100).toFixed(1):0}%</td></tr>`;
   $("#chProfit").innerHTML=h+"</table><div class='note'>기여이익 = 매출−원가−수수료−배송 (광고비 제외) · 쿠팡(로켓)은 매입가 기준 · 도매·수기 채널 포함</div>";
 }
@@ -718,9 +723,9 @@ function chanProd(){
     main.push(k);
   }
   let max=0; main.forEach(n=>{chs.forEach(c=>{max=Math.max(max,per[n][c]||0);});});
-  let h="<table class='heat'><tr><th></th>"+chs.map(c=>`<th style="min-width:64px">${c}</th>`).join("")+"<th>합</th></tr>";
+  let h="<table class='heat'><tr><th></th>"+chs.map(c=>`<th style="min-width:64px">${esc(c)}</th>`).join("")+"<th>합</th></tr>";
   main.forEach(n=>{
-    h+=`<tr><td>${n.replace(" 향수","")}</td>`+chs.map(c=>{
+    h+=`<tr><td>${esc(n.replace(" 향수",""))}</td>`+chs.map(c=>{
       const x=per[n][c]||0;
       if(!x)return "<td></td>";
       const a=(0.08+0.7*Math.pow(x/max,0.55)).toFixed(2);
@@ -783,7 +788,7 @@ function repurchase(){
       const horizon=addD(cm+"-01",days); const matured=horizon<=today;
       return keys.length&&matured? c/keys.length : (keys.length? null:0); };
     const cell=r=>r==null?"<td style='color:var(--faint)'>·</td>":`<td style="background:rgba(242,240,233,${(r*0.55).toFixed(2)});color:${r>0.25?'#0b0b0b':'inherit'};font-weight:600">${(r*100).toFixed(0)}%</td>`;
-    html+=`<tr><td>${cm}</td><td>${keys.length}</td>${cell(rate(90))}${cell(rate(180))}${cell(rate(365))}</tr>`;});
+    html+=`<tr><td>${esc(cm)}</td><td>${keys.length}</td>${cell(rate(90))}${cell(rate(180))}${cell(rate(365))}</tr>`;});
   $("#cohort").innerHTML=html+"</table><div class='note'>· = 아직 기간이 안 찬 코호트 · 쿠팡·토스는 이름+주소 추정 키 — 이사·선물 배송은 다른 고객으로 잡힘</div>";
 }
 
@@ -848,7 +853,7 @@ function channelRepurchase(){
   };
   chs.forEach(c=>{const o=m[c]; T.rows+=o.rows;T.keyed+=o.keyed;T.amt+=o.amt;T.repAmt+=o.repAmt;T.quick+=o.quick;
     o.ks.forEach(k=>T.ks.add(k)); o.reps.forEach(k=>T.reps.add(k)); o.ev.forEach(e=>T.ev.add(e));
-    h+=line(c,o);});
+    h+=line(esc(c),o);});
   h+=line("<b>합계</b>",T);
   $("#chRep").innerHTML=h+"</table><div class='note'>재구매 = 첫 구매일보다 <b>뒤 날짜</b>의 구매 · 같은 날 여러 건·여러 상품은 1회로 처리 · "
     +"7일 내 재구매가 높으면 실제 재구매보다 추가 주문·재발송 성격 · 키 커버리지 60% 미만(⚠)이면 그 채널 수치는 참고용 · "
@@ -869,7 +874,7 @@ function productProfit(){
   names.forEach(n=>{const x=m[n];const cb=x.rev-x.cost-x.fs;const mg=x.rev?cb/x.rev*100:0;
     tq+=x.q;tr+=x.rev;tc+=x.cost;tf+=x.fs;
     const warn=(x.cost===0&&x.rev>0)?" <span class='dn'>⚠원가 0</span>":"";
-    h+=`<tr><td>${n.replace(" 향수","")}${warn}</td><td>${x.q.toLocaleString()}</td><td>${won(x.rev)}</td><td>${won(x.cost)}</td><td>${won(x.fs)}</td><td class="${cb>=0?'':'dn'}">${won(cb)}</td><td class="${mg>=0?'':'dn'}">${mg.toFixed(1)}%</td></tr>`;});
+    h+=`<tr><td>${esc(n.replace(" 향수",""))}${warn}</td><td>${x.q.toLocaleString()}</td><td>${won(x.rev)}</td><td>${won(x.cost)}</td><td>${won(x.fs)}</td><td class="${cb>=0?'':'dn'}">${won(cb)}</td><td class="${mg>=0?'':'dn'}">${mg.toFixed(1)}%</td></tr>`;});
   const tcb=tr-tc-tf;
   h+=`<tr><td style="font-weight:700;color:var(--ink)">합계</td><td>${tq.toLocaleString()}</td><td>${won(tr)}</td><td>${won(tc)}</td><td>${won(tf)}</td><td style="font-weight:700">${won(tcb)}</td><td>${tr?(tcb/tr*100).toFixed(1):0}%</td></tr>`;
   const sp=spendRange(from,to)*v;
@@ -884,7 +889,7 @@ function decompose(){
   const cur=Frange(from,to), prv=Frange(pFrom,pTo);
   const sum=(rs,f)=>{const o={};rs.forEach(r=>{const k=f(r);o[k]=(o[k]||0)+r.amt*v;});return o;};
   const tot=rs=>rs.reduce((a,r)=>a+r.amt*v,0);
-  const dRow=(label,c,p)=>{const d=c-p;return `<tr><td>${label}</td><td>${won(c)}</td><td>${won(p)}</td><td class="${d>=0?'up':'dn'}">${d>=0?"+":""}${won(d)}</td></tr>`;};
+  const dRow=(label,c,p)=>{const d=c-p;return `<tr><td>${esc(label)}</td><td>${won(c)}</td><td>${won(p)}</td><td class="${d>=0?'up':'dn'}">${d>=0?"+":""}${won(d)}</td></tr>`;};
   const byC=sum(cur,r=>r.ch), byP=sum(prv,r=>r.ch);
   const byPr=sum(cur,r=>r.prod), byPrP=sum(prv,r=>r.prod);
   const chans=[...new Set([...Object.keys(byC),...Object.keys(byP)])]
@@ -931,7 +936,7 @@ function monthlyTable(){
   keys.forEach((k,i)=>{const x=m[k]; const prev=m[keys[i+1]];
     const contrib=(x.rev-x.cost-x.fee-x.ship-(x.sp||0));
     const mom=prev&&prev.rev? (x.rev-prev.rev)/prev.rev*100 : null;
-    h+=`<tr><td>${k}</td><td>${won(x.rev)}</td>
+    h+=`<tr><td>${esc(k)}</td><td>${won(x.rev)}</td>
       <td class="${mom==null?'':(mom>=0?'up':'dn')}">${mom==null?'–':(mom>=0?'+':'')+mom.toFixed(0)+'%'}</td>
       <td>${x.qty.toLocaleString()}</td><td>${won(x.cost)}</td><td>${won(x.fee+x.ship)}</td>
       <td>${won(x.sp||0)}</td><td class="${contrib>=0?'':'dn'}">${won(contrib*it)}</td>
@@ -959,7 +964,7 @@ function productMatrix(){
     if(!names.length)return;
     const sub=mkeys.map(k=>names.reduce((a,n)=>a+(per[n][k]||0),0));
     h+=`<tr><td style="font-weight:700;color:var(--ink)">${cat}</td>${sub.map(x=>cell(x,true)).join("")}<td style="font-weight:700">${fmt(sub.reduce((a,b)=>a+b,0))}</td></tr>`;
-    names.forEach(n=>{ h+=`<tr><td style="padding-left:14px">${n.replace(" 향수","")}</td>`+
+    names.forEach(n=>{ h+=`<tr><td style="padding-left:14px">${esc(n.replace(" 향수",""))}</td>`+
       mkeys.map(k=>cell(per[n][k]||0,false)).join("")+`<td>${fmt(tot[n])}</td></tr>`; });
   });
   const grand=mkeys.map(k=>Object.keys(per).reduce((a,n)=>a+(per[n][k]||0),0));
